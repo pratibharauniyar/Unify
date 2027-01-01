@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unify — College Updates, Clubs &amp; Event Passes</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">U</span>
+        <div>
+          <h1>Unify</h1>
+          <p class="brand-subtitle">Campus Updates, Club Activities &amp; Event Pass Portal</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="openBookingModalBtn" class="btn btn-primary">
+          Book Event Pass
+        </button>
+        <a href="/graphql" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+          GraphiQL IDE
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- Toast Feedback Banner -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Left Column: Notices & Club Feed -->
+    <section class="feed-section" aria-labelledby="feedHeading">
+      <div class="section-header">
+        <div>
+          <h2 id="feedHeading">Notice &amp; Club Feed</h2>
+          <p class="muted">Browse campus announcements, club events, and live seat availability.</p>
+        </div>
+        <button type="button" id="refreshNoticesBtn" class="btn btn-ghost btn-sm">
+          Refresh
+        </button>
+      </div>
+
+      <div class="filter-bar" role="group" aria-label="Filter notices by category">
+        <button type="button" class="filter-btn active" data-category="All">All</button>
+        <button type="button" class="filter-btn" data-category="Tech">Tech</button>
+        <button type="button" class="filter-btn" data-category="Cultural">Cultural</button>
+        <button type="button" class="filter-btn" data-category="Sports">Sports</button>
+        <button type="button" class="filter-btn" data-category="Workshops">Workshops</button>
+      </div>
+
+      <div id="noticesGrid" class="notices-grid">
+        <p class="empty-state">Loading notices...</p>
+      </div>
+    </section>
+
+    <!-- Right Column: Coordinator Dashboard & Pass Lookup -->
+    <aside class="sidebar">
+      <!-- Coordinator Dashboard -->
+      <section class="panel" aria-labelledby="coordinatorHeading">
+        <div class="panel-header">
+          <h2 id="coordinatorHeading">Coordinator Dashboard</h2>
+          <span id="formModeBadge" class="badge badge-neutral">Create Mode</span>
+        </div>
+        <p class="muted small">Publish new club notices or edit existing event details.</p>
+
+        <form id="noticeForm" class="stack-form">
+          <input type="hidden" id="noticeId" />
+
+          <div class="form-group">
+            <label for="noticeTitle">Title</label>
+            <input type="text" id="noticeTitle" required placeholder="e.g., AI &amp; Robotics Hackathon" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="noticeCategory">Category</label>
+              <select id="noticeCategory" required>
+                <option value="Tech">Tech</option>
+                <option value="Cultural">Cultural</option>
+                <option value="Sports">Sports</option>
+                <option value="Workshops">Workshops</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="noticeSeats">Available Seats</label>
+              <input type="number" id="noticeSeats" min="0" required placeholder="50" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="noticeClub">Club Name</label>
+              <input type="text" id="noticeClub" required placeholder="e.g., Coding Club" />
+            </div>
+            <div class="form-group">
+              <label for="noticeDate">Event Date</label>
+              <input type="date" id="noticeDate" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="noticeDescription">Description</label>
+            <textarea id="noticeDescription" rows="3" required placeholder="Event details, venue, and prerequisites..."></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="noticeSubmitBtn" class="btn btn-primary btn-full">
+              Add Notice
+            </button>
+            <button type="button" id="cancelEditBtn" class="btn btn-outline btn-full hidden">
+              Cancel Edit
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Pass Lookup & Cancellation (GraphQL) -->
+      <section class="panel" aria-labelledby="passLookupHeading">
+        <div class="panel-header">
+          <h2 id="passLookupHeading">Event Pass Lookup</h2>
+          <span class="badge badge-graphql">GraphQL</span>
+        </div>
+        <p class="muted small">Check pass status or cancel a booking using your Pass ID.</p>
+
+        <form id="lookupPassForm" class="inline-form">
+          <input
+            type="text"
+            id="lookupPassId"
+            placeholder="Enter Pass ID (e.g., PASS-1A2B3C4D)"
+            required
+          />
+          <button type="submit" class="btn btn-secondary">Look Up</button>
+        </form>
+
+        <div id="passDetailsBox" class="pass-details hidden"></div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Event Pass Booking Modal -->
+  <div id="bookingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle">Book Event Pass</h2>
+          <p class="muted small">Powered by Unify GraphQL API (<code>bookPass</code>)</p>
+        </div>
+        <button type="button" id="closeBookingModalBtn" class="icon-btn" aria-label="Close modal">
+          &times;
+        </button>
+      </div>
+
+      <form id="bookPassForm" class="stack-form">
+        <div class="form-group">
+          <label for="bookingNoticeSelect">Select Event</label>
+          <select id="bookingNoticeSelect" required></select>
+        </div>
+
+        <div class="form-group">
+          <div class="label-row">
+            <label for="bookingStudentSelect">Select Student</label>
+            <button type="button" id="toggleStudentFormBtn" class="link-btn">
+              + Register New Student
+            </button>
+          </div>
+          <select id="bookingStudentSelect" required></select>
+        </div>
+
+        <div class="form-group">
+          <label for="bookingPassType">Pass Tier</label>
+          <select id="bookingPassType" required>
+            <option value="GENERAL">GENERAL</option>
+            <option value="VOLUNTEER">VOLUNTEER</option>
+            <option value="VIP">VIP</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">Confirm &amp; Book Pass</button>
+      </form>
+
+      <!-- Inline Student Registration Form -->
+      <form id="quickStudentForm" class="sub-panel stack-form hidden">
+        <h3>Quick Student Registration</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="studentName">Name</label>
+            <input type="text" id="studentName" required placeholder="Ananya Sharma" />
+          </div>
+          <div class="form-group">
+            <label for="studentAge">Age (18+)</label>
+            <input type="number" id="studentAge" min="18" required placeholder="20" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="studentEmail">Email</label>
+            <input type="email" id="studentEmail" required placeholder="ananya@college.edu" />
+          </div>
+          <div class="form-group">
+            <label for="studentCourse">Course</label>
+            <input type="text" id="studentCourse" required placeholder="B.Tech CSE" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-secondary btn-sm">Save Student</button>
+          <button type="button" id="cancelStudentFormBtn" class="btn btn-ghost btn-sm">Cancel</button>
+        </div>
+      </form>
+
+      <div id="bookingResultBox" class="booking-result hidden"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
